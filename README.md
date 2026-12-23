@@ -31,7 +31,7 @@ options:
   --log-path LOG_PATH   Path to the log file. If not provided, logs will not be stored (default: None)
   --rpc RPC             RPC server http/s (default: None)
   --disable-emojis      Disable emojis in dashboard output (use in case emojis break the table) (default: False)
-  --hashes              Instead of emojis/symbols output validator's votes (hashes) (default: False)
+  --hashes              Instead of emojis/symbols output validator's votes (hashes). Also shows accumulated voting power per hash when votes split (default: False)
   --refresh-per-second REFRESH_PER_SECOND
                         Refresh rate of the table per second (default: 3)
   --refresh-validators REFRESH_VALIDATORS
