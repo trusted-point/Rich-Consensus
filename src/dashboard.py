@@ -14,6 +14,34 @@ from datetime import datetime, timezone, timedelta
 from typing import Callable
 from aiohttp import ClientSession
 
+NIL_VOTE_HASH = "000000000000"
+
+
+def accumulate_vote_power_by_hash(validators: list, votes_by_short_hex: dict) -> tuple:
+    """
+    Sum validator voting power by the hash they voted for.
+
+    Args:
+        validators (list): Active validators with ``hex`` and ``vp`` keys.
+        votes_by_short_hex (dict): Map of 12-char validator address to vote hash.
+
+    Returns:
+        tuple: (ranked list of (hash, voting_power_percent), missing voting power).
+    """
+    totals = {}
+    missing = 0.0
+    for validator in validators:
+        short_hex = validator["hex"][:12]
+        vote_hash = (votes_by_short_hex or {}).get(short_hex)
+        voting_power = float(validator["vp"])
+        if vote_hash:
+            totals[vote_hash] = totals.get(vote_hash, 0.0) + voting_power
+        else:
+            missing += voting_power
+    ranked = sorted(totals.items(), key=lambda item: (-item[1], item[0]))
+    return ranked, missing
+
+
 class ConsensusDashboard:
     def __init__(
         self,
@@ -386,6 +414,28 @@ class ConsensusDashboard:
         else:
             return f"[bold cyan]{label}[/bold cyan] {bar} {value}/{_max}"
 
+    def format_hash_split(self, votes: dict, title: str) -> str:
+        ranked, missing = accumulate_vote_power_by_hash(self.validators, votes)
+        if not ranked and missing <= 0:
+            return f"[bold cyan]{title}:[/bold cyan] N/A\n"
+
+        proposal_hash = (self.consensus_state.get("hash") or "")[:12]
+        parts = []
+        for vote_hash, voting_power in ranked:
+            label = "nil" if vote_hash == NIL_VOTE_HASH else vote_hash
+            if proposal_hash and vote_hash == proposal_hash:
+                color = "green"
+            elif vote_hash == NIL_VOTE_HASH:
+                color = "white"
+            else:
+                color = "yellow"
+            parts.append(f"[{color}]{label} {voting_power:.1f}%[/{color}]")
+
+        if missing >= 0.05:
+            parts.append(f"[red]missing {missing:.1f}%[/red]")
+
+        return f"[bold cyan]{title}:[/bold cyan] {' | '.join(parts)}\n"
+
     def generate_table(self) -> Table:
         table = Table(show_lines=False, expand=True, box=None)
         table.add_column("", justify="left")
@@ -578,6 +628,15 @@ class ConsensusDashboard:
                             f"[bold cyan]Prevoting validators:[/bold cyan] {self.prevoting_validators}\n"
                             f"[bold cyan]Precommitting validators:[/bold cyan] {self.precommitting_validators}\n"
                         )
+                        if self.hashes:
+                            consensus_info += self.format_hash_split(
+                                self.consensus_state.get("hex_prevote", {}),
+                                "Prevote split",
+                            )
+                            consensus_info += self.format_hash_split(
+                                self.consensus_state.get("hex_precommit", {}),
+                                "Precommit split",
+                            )
                         consensus_info_panel = Panel(
                             consensus_info,
                             title="Consensus Info",

@@ -55,7 +55,7 @@ def parse_args():
     parser.add_argument(
         "--hashes",
         action="store_true",
-        help="Instead of emojis/symbols output validator's votes (hashes)",
+        help="Instead of emojis/symbols output validator's votes (hashes). Also shows accumulated voting power per hash when votes split",
     )
 
     parser.add_argument(
